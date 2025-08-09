@@ -1,0 +1,26 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: python-app
+    static_configs:
+      - targets: ["localhost"]
+        labels:
+          job: python-app
+          __path__: /var/log/app/*.log
+    pipeline_stages:
+      - json                       # parse loguru JSON
+      - labels:
+          user_id
+          conversation_id
+          step
+      - timestamp:                 # gunakan field ts sebagai waktu
+          source: ts
+          format: 2006-01-02T15:04:05Z07:00

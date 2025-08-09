@@ -1,0 +1,49 @@
+services:
+  # ───────────────────────── LOG BACKEND ─────────────────────────
+  loki:
+    image: grafana/loki:3.5.3          # rilis stabil terbaru :contentReference[oaicite:0]{index=0}
+    container_name: loki
+    command: -config.file=/etc/loki/loki-config.yaml
+    volumes:
+      - ./loki-config.yaml:/etc/loki/loki-config.yaml:ro
+    ports:
+      - "3100:3100"
+
+  # ───────────────────────── LOG SHIPPER ─────────────────────────
+  promtail:
+    image: grafana/promtail:3.5.3      # LTS sampai Feb 2026 :contentReference[oaicite:1]{index=1}
+    container_name: promtail
+    volumes:
+      - /var/log:/var/log              # akses log host (opsional)
+      - ./logs:/var/log/app            # log aplikasi contoh
+      - ./promtail-config.yaml:/etc/promtail/promtail.yaml:ro
+    command: -config.file=/etc/promtail/promtail.yaml
+    depends_on: [loki]
+
+  # ───────────────────────── VISUALISASI ─────────────────────────
+  grafana:
+    image: grafana/grafana:12.1.0      # stable July 23 2025 :contentReference[oaicite:2]{index=2}
+    container_name: grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on: [loki]
+
+  # ───────────────────────── APP CONTOH ──────────────────────────
+  app:
+    build: .
+    container_name: python-app
+    volumes:
+      - ./logs:/var/log/app            # output log JSON
+      - ./app:/app
+    environment:
+      - LOG_LEVEL=INFO
+    depends_on: [loki]
+
+volumes:
+  grafana-data:
